@@ -1,0 +1,30 @@
+name: mirror hackclub
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mirror hackclub/nephthys-plus main to hackclub-main
+        run: |
+          set -eu
+          git clone --depth 1 https://github.com/hackclub/nephthys-plus.git src
+          cd src
+          sha=$(git rev-parse HEAD)
+          git remote add mirror "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git fetch --depth 1 mirror hackclub-main 2>/dev/null; then
+            last=$(git log -1 --format=%s FETCH_HEAD)
+            if [ "$last" = "mirror $sha" ]; then
+              echo "already mirrored $sha"
+              exit 0
+            fi
+          fi
+          rm -rf .github/workflows
+          git checkout --orphan mirrored
+          git add -A
+          git -c user.name=mirror -c user.email=mirror@users.noreply.github.com commit -q -m "mirror $sha"
+          git push --force mirror mirrored:refs/heads/hackclub-main
